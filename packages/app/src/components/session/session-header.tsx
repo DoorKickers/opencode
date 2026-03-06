@@ -21,8 +21,12 @@ import { SessionLspIndicator } from "@/components/session-lsp-indicator"
 import { SessionMcpIndicator } from "@/components/session-mcp-indicator"
 import type { Session } from "@opencode-ai/sdk/v2/client"
 import { same } from "@/utils/same"
+import type { SessionDisplayMode } from "./display-mode"
 
-export function SessionHeader() {
+export function SessionHeader(props: {
+  displayMode: SessionDisplayMode
+  onDisplayModeChange: (mode: SessionDisplayMode) => void
+}) {
   const globalSDK = useGlobalSDK()
   const layout = useLayout()
   const params = useParams()
@@ -142,6 +146,22 @@ export function SessionHeader() {
           </Show>
         </div>
         <div class="flex items-center gap-3">
+          <div class="hidden md:flex items-center gap-1 p-0.5 rounded-lg border border-border-weak-base bg-background-strong">
+            <Button
+              size="small"
+              variant={props.displayMode === "default" ? "secondary" : "ghost"}
+              onClick={() => props.onDisplayModeChange("default")}
+            >
+              Default
+            </Button>
+            <Button
+              size="small"
+              variant={props.displayMode === "details" ? "secondary" : "ghost"}
+              onClick={() => props.onDisplayModeChange("details")}
+            >
+              Details
+            </Button>
+          </div>
           <div class="hidden md:flex items-center gap-1">
             <Button
               size="small"

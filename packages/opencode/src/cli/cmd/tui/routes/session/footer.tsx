@@ -5,11 +5,13 @@ import { useDirectory } from "../../context/directory"
 import { useConnected } from "../../component/dialog-model"
 import { createStore } from "solid-js/store"
 import { useRoute } from "../../context/route"
+import { useKV } from "../../context/kv"
 
 export function Footer() {
   const { theme } = useTheme()
   const sync = useSync()
   const route = useRoute()
+  const kv = useKV()
   const mcp = createMemo(() => Object.values(sync.data.mcp).filter((x) => x.status === "connected").length)
   const mcpError = createMemo(() => Object.values(sync.data.mcp).some((x) => x.status === "failed"))
   const lsp = createMemo(() => Object.keys(sync.data.lsp))
@@ -19,6 +21,9 @@ export function Footer() {
   })
   const directory = useDirectory()
   const connected = useConnected()
+  const [thinking] = kv.signal("thinking_visibility", true)
+  const [details] = kv.signal("tool_details_visibility", true)
+  const detailsMode = createMemo(() => thinking() && details())
 
   const [store, setStore] = createStore({
     welcome: false,
@@ -63,6 +68,9 @@ export function Footer() {
                 {permissions().length > 1 ? "s" : ""}
               </text>
             </Show>
+            <text fg={detailsMode() ? theme.primary : theme.textMuted}>
+              {detailsMode() ? "Details on" : "Details off"}
+            </text>
             <text fg={theme.text}>
               <span style={{ fg: lsp().length > 0 ? theme.success : theme.textMuted }}>•</span> {lsp().length} LSP
             </text>

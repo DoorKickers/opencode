@@ -549,7 +549,7 @@ export namespace SessionPrompt {
       const lastUserMsg = msgs.findLast((m) => m.info.role === "user")
       const bypassAgentCheck = lastUserMsg?.parts.some((p) => p.type === "agent") ?? false
 
-      const tools = await resolveTools({
+      const resolved = await resolveTools({
         agent,
         session,
         model,
@@ -605,7 +605,8 @@ export namespace SessionPrompt {
               ]
             : []),
         ],
-        tools,
+        tools: resolved.tools,
+        toolSchemas: resolved.schemas,
         model,
       })
       if (result === "stop") break
@@ -648,6 +649,7 @@ export namespace SessionPrompt {
   }) {
     using _ = log.time("resolveTools")
     const tools: Record<string, AITool> = {}
+    const schemas: Record<string, any> = {}
 
     const context = (args: any, options: ToolCallOptions): Tool.Context => ({
       sessionID: input.session.id,
@@ -685,6 +687,7 @@ export namespace SessionPrompt {
 
     for (const item of await ToolRegistry.tools(input.model.providerID, input.agent)) {
       const schema = ProviderTransform.schema(input.model, z.toJSONSchema(item.parameters))
+      schemas[item.id] = schema
       tools[item.id] = tool({
         id: item.id as any,
         description: item.description,
@@ -726,6 +729,7 @@ export namespace SessionPrompt {
     for (const [key, item] of Object.entries(await MCP.tools())) {
       const execute = item.execute
       if (!execute) continue
+      schemas[key] = "inputSchema" in item ? item.inputSchema : undefined
 
       // Wrap execute to add plugin hooks and format output
       item.execute = async (args, opts) => {
@@ -787,8 +791,8 @@ export namespace SessionPrompt {
           output: textParts.join("\n\n"),
           attachments,
           content: result.content, // directly return content to preserve ordering when outputting to model
-        }
       }
+    }
       item.toModelOutput = (result) => {
         return {
           type: "text",
@@ -798,7 +802,10 @@ export namespace SessionPrompt {
       tools[key] = item
     }
 
-    return tools
+    return {
+      tools,
+      schemas,
+    }
   }
 
   async function createUserMessage(input: PromptInput) {

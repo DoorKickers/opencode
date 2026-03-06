@@ -97,7 +97,7 @@ export const TIPS = [
   "Commit your project's {highlight}AGENTS.md{/highlight} file to Git for team sharing.",
   "Use {highlight}/review{/highlight} to review uncommitted changes, branches, or PRs.",
   "Run {highlight}/help{/highlight} or {highlight}Ctrl+X H{/highlight} to show the help dialog.",
-  "Use {highlight}/details{/highlight} to toggle tool execution details visibility.",
+  "Use {highlight}/details{/highlight} to toggle full details mode, including thinking and tool execution details.",
   "Use {highlight}/rename{/highlight} to rename the current session.",
   "Press {highlight}Ctrl+Z{/highlight} to suspend the terminal and return to your shell.",
 ]

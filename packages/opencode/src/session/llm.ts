@@ -19,6 +19,7 @@ import { Plugin } from "@/plugin"
 import { SystemPrompt } from "./system"
 import { Flag } from "@/flag/flag"
 import { PermissionNext } from "@/permission/next"
+import type { JSONSchema } from "zod/v4/core"
 
 export namespace LLM {
   const log = Log.create({ service: "llm" })
@@ -35,10 +36,84 @@ export namespace LLM {
     messages: ModelMessage[]
     small?: boolean
     tools: Record<string, Tool>
+    toolSchemas?: Record<string, JSONSchema.BaseSchema | undefined>
     retries?: number
   }
 
   export type StreamOutput = StreamTextResult<ToolSet, unknown>
+  export type PromptPayload = {
+    model: {
+      providerID: string
+      modelID: string
+    }
+    tools: Array<{
+      name: string
+      description?: string
+      inputSchema?: unknown
+    }>
+    activeTools: string[]
+    system: string[]
+    user: string
+    messages: Array<{
+      role: string
+      content: string
+    }>
+  }
+
+  function stringifyPromptContent(content: unknown): string {
+    if (typeof content === "string") return content
+
+    if (Array.isArray(content)) {
+      return content
+        .map((item) => {
+          if (typeof item === "string") return item
+          if (item && typeof item === "object") {
+            if ("text" in item && typeof item.text === "string") return item.text
+            if ("type" in item && item.type === "text" && "text" in item && typeof item.text === "string") {
+              return item.text
+            }
+          }
+          return JSON.stringify(item)
+        })
+        .join("\n")
+    }
+
+    if (content && typeof content === "object") {
+      if ("text" in content && typeof content.text === "string") return content.text
+      return JSON.stringify(content)
+    }
+
+    return String(content ?? "")
+  }
+
+  function resolveUserPrompt(messages: ModelMessage[]) {
+    for (let i = messages.length - 1; i >= 0; i--) {
+      const message = messages[i]
+      if (message?.role !== "user") continue
+      return stringifyPromptContent(message.content).trim()
+    }
+    return ""
+  }
+
+  function serializePromptMessages(messages: ModelMessage[]) {
+    return messages.map((message) => ({
+      role: message.role,
+      content: stringifyPromptContent(message.content).trim(),
+    }))
+  }
+
+  function serializeTools(input: {
+    tools: Record<string, Tool>
+    schemas: Record<string, JSONSchema.BaseSchema | undefined>
+  }) {
+    return Object.entries(input.tools)
+      .sort((a, b) => a[0].localeCompare(b[0]))
+      .map(([name, tool]) => ({
+        name,
+        description: "description" in tool && typeof tool.description === "string" ? tool.description : undefined,
+        inputSchema: input.schemas[name],
+      }))
+  }
 
   export async function stream(input: StreamInput) {
     const l = log
@@ -120,8 +195,22 @@ export namespace LLM {
     )
 
     const tools = await resolveTools(input)
+    const activeTools = Object.keys(tools).filter((x) => x !== "invalid")
 
-    return streamText({
+    const promptMessages = ProviderTransform.message(
+      clone([
+        ...system.map(
+          (x): ModelMessage => ({
+            role: "system",
+            content: x,
+          }),
+        ),
+        ...input.messages,
+      ]),
+      input.model,
+    )
+
+    const result = streamText({
       onError(error) {
         l.error("stream error", {
           error,
@@ -152,7 +241,7 @@ export namespace LLM {
       topP: params.topP,
       topK: params.topK,
       providerOptions: ProviderTransform.providerOptions(input.model, params.options),
-      activeTools: Object.keys(tools).filter((x) => x !== "invalid"),
+      activeTools,
       tools,
       maxOutputTokens,
       abortSignal: input.abort,
@@ -193,6 +282,20 @@ export namespace LLM {
         ],
       }),
       experimental_telemetry: { isEnabled: cfg.experimental?.openTelemetry },
+    })
+
+    return Object.assign(result, {
+      prompt: {
+        model: {
+          providerID: input.model.providerID,
+          modelID: input.model.id,
+        },
+        tools: serializeTools({ tools, schemas: input.toolSchemas ?? {} }),
+        activeTools,
+        system,
+        user: resolveUserPrompt(input.messages),
+        messages: serializePromptMessages(promptMessages),
+      } satisfies PromptPayload,
     })
   }
 

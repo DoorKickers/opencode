@@ -115,6 +115,7 @@ export function SessionTurn(
   props: ParentProps<{
     sessionID: string
     messageID: string
+    displayMode?: "default" | "details"
     lastUserMessageID?: string
     stepsExpanded?: boolean
     onStepsExpandedToggle?: () => void
@@ -326,7 +327,9 @@ export function SessionTurn(
   const response = createMemo(() => lastTextPart()?.text)
   const responsePartId = createMemo(() => lastTextPart()?.id)
   const hasDiffs = createMemo(() => message()?.summary?.diffs?.length)
-  const hideResponsePart = createMemo(() => !working() && !!responsePartId())
+  const detailsMode = createMemo(() => props.displayMode === "details")
+  const effectiveStepsExpanded = createMemo(() => detailsMode() || !!props.stepsExpanded)
+  const hideResponsePart = createMemo(() => !detailsMode() && !working() && !!responsePartId())
 
   function duration() {
     const msg = message()
@@ -491,11 +494,14 @@ export function SessionTurn(
                     <Show when={working() || hasSteps()}>
                       <div ref={(el) => setStore("stickyTriggerRef", el)} data-slot="session-turn-response-trigger">
                         <Button
-                          data-expandable={assistantMessages().length > 0}
+                          data-expandable={!detailsMode() && assistantMessages().length > 0}
                           data-slot="session-turn-collapsible-trigger-content"
                           variant="ghost"
                           size="small"
-                          onClick={props.onStepsExpandedToggle ?? (() => {})}
+                          onClick={() => {
+                            if (detailsMode()) return
+                            ;(props.onStepsExpandedToggle ?? (() => {}))()
+                          }}
                         >
                           <Show when={working()}>
                             <Spinner />
@@ -515,19 +521,20 @@ export function SessionTurn(
                               <span data-slot="session-turn-retry-attempt">(#{retry()?.attempt})</span>
                             </Match>
                             <Match when={working()}>{store.status ?? "Considering next steps"}</Match>
+                            <Match when={detailsMode()}>Details</Match>
                             <Match when={props.stepsExpanded}>Hide steps</Match>
                             <Match when={!props.stepsExpanded}>Show steps</Match>
                           </Switch>
                           <span>·</span>
                           <span>{store.duration}</span>
-                          <Show when={assistantMessages().length > 0}>
+                          <Show when={!detailsMode() && assistantMessages().length > 0}>
                             <Icon name="chevron-grabber-vertical" size="small" />
                           </Show>
                         </Button>
                       </div>
                     </Show>
                     {/* Response */}
-                    <Show when={props.stepsExpanded && assistantMessages().length > 0}>
+                    <Show when={effectiveStepsExpanded() && assistantMessages().length > 0}>
                       <div data-slot="session-turn-collapsible-content-inner">
                         <For each={assistantMessages()}>
                           {(assistantMessage) => (
@@ -535,7 +542,7 @@ export function SessionTurn(
                               message={assistantMessage}
                               responsePartId={responsePartId()}
                               hideResponsePart={hideResponsePart()}
-                              hideReasoning={!working()}
+                              hideReasoning={!detailsMode() && !working()}
                             />
                           )}
                         </For>
@@ -546,7 +553,7 @@ export function SessionTurn(
                         </Show>
                       </div>
                     </Show>
-                    <Show when={!props.stepsExpanded && permissionParts().length > 0}>
+                    <Show when={!effectiveStepsExpanded() && permissionParts().length > 0}>
                       <div data-slot="session-turn-permission-parts">
                         <For each={permissionParts()}>
                           {({ part, message }) => <Part part={part} message={message} />}

@@ -88,6 +88,33 @@ export namespace MessageV2 {
   })
   export type ReasoningPart = z.infer<typeof ReasoningPart>
 
+  export const PromptPart = PartBase.extend({
+    type: z.literal("prompt"),
+    model: z.object({
+      providerID: z.string(),
+      modelID: z.string(),
+    }),
+    tools: z
+      .object({
+        name: z.string(),
+        description: z.string().optional(),
+        inputSchema: z.any().optional(),
+      })
+      .array(),
+    activeTools: z.string().array(),
+    system: z.string().array(),
+    user: z.string(),
+    messages: z
+      .object({
+        role: z.string(),
+        content: z.string(),
+      })
+      .array(),
+  }).meta({
+    ref: "PromptPart",
+  })
+  export type PromptPart = z.infer<typeof PromptPart>
+
   const FilePartSourceBase = z.object({
     text: z
       .object({
@@ -324,6 +351,7 @@ export namespace MessageV2 {
     .discriminatedUnion("type", [
       TextPart,
       SubtaskPart,
+      PromptPart,
       ReasoningPart,
       FilePart,
       ToolPart,

@@ -220,6 +220,29 @@ export type ReasoningPart = {
   }
 }
 
+export type PromptPart = {
+  id: string
+  sessionID: string
+  messageID: string
+  type: "prompt"
+  model: {
+    providerID: string
+    modelID: string
+  }
+  tools: Array<{
+    name: string
+    description?: string
+    inputSchema?: unknown
+  }>
+  activeTools: Array<string>
+  system: Array<string>
+  user: string
+  messages: Array<{
+    role: string
+    content: string
+  }>
+}
+
 export type FilePartSourceText = {
   value: string
   start: number
@@ -431,6 +454,7 @@ export type Part =
       agent: string
       command?: string
     }
+  | PromptPart
   | ReasoningPart
   | FilePart
   | ToolPart

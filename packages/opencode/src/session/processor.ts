@@ -52,6 +52,19 @@ export namespace SessionProcessor {
             let reasoningMap: Record<string, MessageV2.ReasoningPart> = {}
             const stream = await LLM.stream(streamInput)
 
+            await Session.updatePart({
+              id: Identifier.ascending("part"),
+              messageID: input.assistantMessage.id,
+              sessionID: input.assistantMessage.sessionID,
+              type: "prompt",
+              model: stream.prompt.model,
+              tools: stream.prompt.tools,
+              activeTools: stream.prompt.activeTools,
+              system: stream.prompt.system,
+              user: stream.prompt.user,
+              messages: stream.prompt.messages,
+            })
+
             for await (const value of stream.fullStream) {
               input.abort.throwIfAborted()
               switch (value.type) {

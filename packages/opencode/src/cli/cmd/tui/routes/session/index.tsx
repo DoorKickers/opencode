@@ -27,7 +27,7 @@ import {
   RGBA,
 } from "@opentui/core"
 import { Prompt, type PromptRef } from "@tui/component/prompt"
-import type { AssistantMessage, Part, ToolPart, UserMessage, TextPart, ReasoningPart } from "@opencode-ai/sdk/v2"
+import type { AssistantMessage, Part, ToolPart, UserMessage, TextPart, ReasoningPart, PromptPart } from "@opencode-ai/sdk/v2"
 import { useLocal } from "@tui/context/local"
 import { Locale } from "@/util/locale"
 import type { Tool } from "@/tool/tool"
@@ -155,7 +155,16 @@ export function Session() {
     return false
   })
   const showTimestamps = createMemo(() => timestamps() === "show")
+  const detailsMode = createMemo(() => showThinking() && showDetails())
   const contentWidth = createMemo(() => dimensions().width - (sidebarVisible() ? 42 : 0) - 4)
+
+  function toggleDetailsMode() {
+    const next = !detailsMode()
+    batch(() => {
+      setShowThinking(() => next)
+      setShowDetails(() => next)
+    })
+  }
 
   const scrollAcceleration = createMemo(() => {
     const tui = sync.data.config.tui
@@ -501,12 +510,12 @@ export function Session() {
       },
     },
     {
-      title: showDetails() ? "Hide tool details" : "Show tool details",
+      title: detailsMode() ? "Disable details mode" : "Enable details mode",
       value: "session.toggle.actions",
       keybind: "tool_details",
       category: "Session",
       onSelect: (dialog) => {
-        setShowDetails((prev) => !prev)
+        toggleDetailsMode()
         dialog.clear()
       },
     },
@@ -1244,7 +1253,72 @@ function AssistantMessage(props: { message: AssistantMessage; parts: Part[]; las
 const PART_MAPPING = {
   text: TextPart,
   tool: ToolPart,
+  prompt: PromptPart,
   reasoning: ReasoningPart,
+}
+
+function PromptPart(props: { last: boolean; part: PromptPart; message: AssistantMessage }) {
+  const { theme, subtleSyntax } = useTheme()
+  const ctx = use()
+  const content = createMemo(() => {
+    const toolSections = props.part.tools.flatMap((tool) => [
+      `{debug:tool:${tool.name}}`,
+      tool.description?.trim() || "(no description)",
+      tool.inputSchema ? JSON.stringify(tool.inputSchema, null, 2) : "{debug:schema}(unavailable)",
+      "",
+    ])
+
+    const messageSections = props.part.messages.flatMap((message) => [
+      `{debug:${message.role}}`,
+      message.content || "(empty)",
+      "",
+    ])
+
+    return [
+      "## Prompt",
+      "",
+      "{debug:model}",
+      `${props.part.model.providerID}/${props.part.model.modelID}`,
+      "",
+      "{debug:activeTools}",
+      props.part.activeTools.join(", ") || "(none)",
+      "",
+      "{debug:tools}",
+      ...toolSections,
+      "",
+      ...messageSections,
+    ]
+      .filter((section, index, all) => {
+        if (section.length > 0) return true
+        return all[index - 1] !== ""
+      })
+      .join("\n")
+      .trim()
+  })
+
+  return (
+    <Show when={ctx.showDetails() && content()}>
+      <box
+        id={"text-" + props.part.id}
+        paddingLeft={2}
+        marginTop={1}
+        flexDirection="column"
+        border={["left"]}
+        customBorderChars={SplitBorder.customBorderChars}
+        borderColor={theme.primary}
+      >
+        <code
+          filetype="markdown"
+          drawUnstyledText={false}
+          streaming={true}
+          syntaxStyle={subtleSyntax()}
+          content={content()}
+          conceal={ctx.conceal()}
+          fg={theme.textMuted}
+        />
+      </box>
+    </Show>
+  )
 }
 
 function ReasoningPart(props: { last: boolean; part: ReasoningPart; message: AssistantMessage }) {

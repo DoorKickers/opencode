@@ -385,6 +385,11 @@ export function Autocomplete(props: {
           description: "toggle thinking visibility",
           onSelect: () => command.trigger("session.toggle.thinking"),
         },
+        {
+          display: "/details",
+          description: "toggle full details mode",
+          onSelect: () => command.trigger("session.toggle.actions"),
+        },
       )
       if (sync.data.config.share !== "disabled") {
         results.push({

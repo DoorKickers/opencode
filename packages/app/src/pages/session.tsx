@@ -48,6 +48,7 @@ import {
   FileVisual,
   SortableTerminalTab,
   NewSessionView,
+  type SessionDisplayMode,
 } from "@/components/session"
 import { usePlatform } from "@/context/platform"
 import { navMark, navParams } from "@/utils/perf"
@@ -308,6 +309,7 @@ export default function Page() {
     activeDraggable: undefined as string | undefined,
     activeTerminalDraggable: undefined as string | undefined,
     expanded: {} as Record<string, boolean>,
+    displayMode: "default" as SessionDisplayMode,
     messageId: undefined as string | undefined,
     turnStart: 0,
     mobileTab: "session" as "session" | "review",
@@ -402,6 +404,7 @@ export default function Page() {
       () => params.id,
       () => {
         setStore("messageId", undefined)
+        setStore("displayMode", "default")
         setStore("expanded", {})
       },
       { defer: true },
@@ -470,6 +473,22 @@ export default function Page() {
         const msg = activeMessage()
         if (!msg) return
         setStore("expanded", msg.id, (open: boolean | undefined) => !open)
+      },
+    },
+    {
+      id: "display.details.toggle",
+      title: store.displayMode === "details" ? "Switch to default view" : "Switch to details view",
+      description: "Toggle detailed agent output for this session",
+      category: "View",
+      slash: "details",
+      onSelect: () => {
+        const next: SessionDisplayMode = store.displayMode === "details" ? "default" : "details"
+        setStore("displayMode", next)
+        showToast({
+          title: next === "details" ? "Details view enabled" : "Default view enabled",
+          description:
+            next === "details" ? "Showing full agent steps, reasoning, and final output" : "Showing summary-first responses",
+        })
       },
     },
     {
@@ -1008,7 +1027,18 @@ export default function Page() {
 
   return (
     <div class="relative bg-background-base size-full overflow-hidden flex flex-col">
-      <SessionHeader />
+      <SessionHeader
+        displayMode={store.displayMode}
+        onDisplayModeChange={(mode) => {
+          if (mode === store.displayMode) return
+          setStore("displayMode", mode)
+          showToast({
+            title: mode === "details" ? "Details view enabled" : "Default view enabled",
+            description:
+              mode === "details" ? "Showing full agent steps, reasoning, and final output" : "Showing summary-first responses",
+          })
+        }}
+      />
       <div class="flex-1 min-h-0 flex flex-col md:flex-row">
         {/* Mobile tab bar - only shown on mobile when there are diffs */}
         <Show when={!isDesktop() && hasReview()}>
@@ -1160,6 +1190,7 @@ export default function Page() {
                                   <SessionTurn
                                     sessionID={params.id!}
                                     messageID={message.id}
+                                    displayMode={store.displayMode}
                                     lastUserMessageID={lastUserMessage()?.id}
                                     stepsExpanded={store.expanded[message.id] ?? false}
                                     onStepsExpandedToggle={() =>
